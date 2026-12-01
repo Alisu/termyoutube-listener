@@ -102,6 +102,14 @@ The browser choice is saved in `config.json` and can also be changed in the
 parameters menu (`` ` ``). Firefox works out of the box. Chrome asks once
 for Keychain access, and Safari needs Full Disk Access for your terminal.
 
+A different failure looks similar but has another cause: YouTube changes
+the JavaScript challenge every stream URL needs, and an older yt-dlp can't
+solve it (`n challenge solving failed`, `Only images are available`).
+Cookies don't help there. ytmtui recognises it, stops playback, and tells
+you to run `brew upgrade yt-dlp` (or your package manager's equivalent).
+yt-dlp usually ships a fix within days, so upgrading is the first thing to
+try whenever YouTube playback suddenly breaks.
+
 Separately, after 3 failed loads in a row for any other reason the player
 stops and says so, because firing a request per track back to back is what
 gets an IP flagged.

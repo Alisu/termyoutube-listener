@@ -22,6 +22,22 @@ pub fn is_blocked_error(text: &str) -> bool {
     t.contains("confirm you") && t.contains("not a bot") || t.contains("429") && t.contains("too many requests")
 }
 
+/// What yt-dlp says when YouTube has changed something it can't handle yet,
+/// typically the JS "n"/signature challenge every stream URL needs. Every
+/// track then fails until yt-dlp is upgraded, and cookies don't help.
+pub fn is_outdated_error(text: &str) -> bool {
+    let t = text.to_lowercase();
+    [
+        "challenge solving failed",
+        "nsig extraction failed",
+        "signature extraction failed",
+        "only images are available",
+        "requested format is not available",
+    ]
+    .iter()
+    .any(|p| t.contains(p))
+}
+
 /// `yt-dlp` with the user's cookie source applied. Use for every call that
 /// talks to a site; plain `Command::new("yt-dlp")` is only for `--version`.
 pub fn command() -> Command {
@@ -299,5 +315,22 @@ mod tests {
         assert!(is_blocked_error("https: HTTP error 429 Too Many Requests"));
         assert!(!is_blocked_error("ERROR: [youtube] abc: Video unavailable"));
         assert!(!is_blocked_error("https: HTTP error 403 Forbidden"));
+    }
+
+    #[test]
+    fn detects_outdated_ytdlp() {
+        use super::is_outdated_error;
+        assert!(is_outdated_error(
+            "WARNING: [youtube] abc: n challenge solving failed: Some formats may be missing."
+        ));
+        assert!(is_outdated_error(
+            "WARNING: Only images are available for download. use --list-formats to see them"
+        ));
+        assert!(is_outdated_error(
+            "ERROR: [youtube] abc: Requested format is not available. Use --list-formats"
+        ));
+        assert!(!is_outdated_error(
+            "ERROR: [youtube] abc: Sign in to confirm you\u{2019}re not a bot."
+        ));
     }
 }

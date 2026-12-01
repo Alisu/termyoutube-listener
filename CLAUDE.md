@@ -43,6 +43,8 @@ src/stats.rs   sysinfo-based CPU/RAM sampler for the ytmtui + mpv PIDs
   `Mode::CookiePrompt` when `ytdlp::is_blocked_error` matches a search or
   playlist error, or a `ytdl_hook` log line during a load
   (`PlayerState::youtube_blocked`, via mpv `request_log_messages`).
+  `ytdlp::is_outdated_error` / `PlayerState::ytdlp_outdated` follow the same
+  path for "yt-dlp too old for YouTube's player" and tell the user to upgrade.
 - **Search is async via `std::sync::mpsc`.** `App::submit_search` spawns a
   thread; results land via `SearchEvent::Done` and are picked up in
   `drain_events`. UI never blocks on yt-dlp.

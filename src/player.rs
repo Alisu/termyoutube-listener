@@ -30,6 +30,9 @@ pub struct PlayerState {
     /// connection while loading the current file. mpv itself only says
     /// "loading failed", so this comes from its log stream.
     pub youtube_blocked: bool,
+    /// yt-dlp reported a failure that means it is too old for YouTube's
+    /// current player (see `ytdlp::is_outdated_error`).
+    pub ytdlp_outdated: bool,
     pub audio_codec: Option<String>,
     pub audio_bitrate: Option<f64>,
     pub samplerate: Option<u32>,
@@ -151,12 +154,13 @@ impl Player {
                             s.duration = 0.0;
                         }
                         "log-message" => {
-                            if val
-                                .get("text")
-                                .and_then(|t| t.as_str())
-                                .is_some_and(crate::ytdlp::is_blocked_error)
-                            {
-                                s.youtube_blocked = true;
+                            if let Some(text) = val.get("text").and_then(|t| t.as_str()) {
+                                if crate::ytdlp::is_blocked_error(text) {
+                                    s.youtube_blocked = true;
+                                }
+                                if crate::ytdlp::is_outdated_error(text) {
+                                    s.ytdlp_outdated = true;
+                                }
                             }
                         }
                         "start-file" => {
@@ -216,6 +220,7 @@ impl Player {
             s.eof_reached = false;
             s.end_error = None;
             s.youtube_blocked = false;
+            s.ytdlp_outdated = false;
             s.idle = false;
             s.paused = false;
         }

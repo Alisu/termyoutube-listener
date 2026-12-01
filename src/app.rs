@@ -1042,6 +1042,19 @@ impl App {
         self.mode = Mode::CookiePrompt;
     }
 
+    fn on_ytdlp_outdated(&mut self) {
+        let version = self
+            .ytdlp_version
+            .as_deref()
+            .filter(|v| !v.is_empty())
+            .map(|v| format!(" (you have {})", v))
+            .unwrap_or_default();
+        self.status = format!(
+            "YouTube changed something yt-dlp can't handle yet{}. Quit and run: brew upgrade yt-dlp",
+            version
+        );
+    }
+
     pub fn accept_cookies(&mut self) {
         self.mode = Mode::Browse;
         self.cookies_active = true;
@@ -1528,14 +1541,18 @@ impl App {
                     if self.current_search_query.as_deref() != Some(q.as_str()) {
                         continue;
                     }
-                    let mut blocked = false;
+                    let mut keep_status = false;
                     match res {
                         Ok(mut tracks) => {
                             self.results.append(&mut tracks);
                         }
                         Err(e) if ytdlp::is_blocked_error(&format!("{:#}", e)) => {
-                            blocked = true;
+                            keep_status = true;
                             self.on_youtube_blocked(Some(BlockRetry::Search(q.clone())));
+                        }
+                        Err(e) if ytdlp::is_outdated_error(&format!("{:#}", e)) => {
+                            keep_status = true;
+                            self.on_ytdlp_outdated();
                         }
                         Err(e) => {
                             self.status = format!("Search failed: {}", e);
@@ -1544,7 +1561,7 @@ impl App {
                     if self.pending_searches > 0 {
                         self.pending_searches -= 1;
                     }
-                    if self.pending_searches == 0 && !blocked {
+                    if self.pending_searches == 0 && !keep_status {
                         self.searching = false;
                         self.status = format!(
                             "Found {} results for \"{}\".",
@@ -1588,6 +1605,9 @@ impl App {
                 }
                 Err(e) if ytdlp::is_blocked_error(&format!("{:#}", e)) => {
                     self.on_youtube_blocked(None);
+                }
+                Err(e) if ytdlp::is_outdated_error(&format!("{:#}", e)) => {
+                    self.on_ytdlp_outdated();
                 }
                 Err(e) => {
                     self.status = format!("YT playlist failed: {}", e);
@@ -1694,6 +1714,13 @@ impl App {
                 // stop here instead of advancing through the queue.
                 let retry = self.current.take().map(BlockRetry::Track);
                 self.on_youtube_blocked(retry);
+                return;
+            }
+            if st.end_error.is_some() && st.ytdlp_outdated {
+                // Same as a block: the rest of the queue would fail the
+                // same way until yt-dlp is upgraded.
+                self.current = None;
+                self.on_ytdlp_outdated();
                 return;
             }
             if let Some(err) = &st.end_error {
